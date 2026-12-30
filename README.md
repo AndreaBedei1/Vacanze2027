@@ -24,6 +24,13 @@ git push origin main main:gh-pages
 
 Dopo uno o due minuti il sito è aggiornato.
 
+## Giri e soste
+
+In ogni giornata `acts` contiene le tappe in ordine di visita. Gli ID sono stabili perché servono anche a recuperare le scelte salvate. Ogni gruppo in `outings` elenca in `ids` le schede da mostrare lungo il giro. Una tappa deve comparire in un solo gruppo. Le altre mantengono le schede originali con le foto. In `route` si possono mescolare ID e nomi di luoghi per aprire l’itinerario proposto in Google Maps, con un massimo di cinque punti. I numeri sulla mappa del sito seguono le scelte del gruppo. Le distanze sono stime del giro proposto.
+
+- Il giorno 4 in Giappone comprende il Palazzo imperiale di Tokyo e i Giardini Orientali. Controllate il calendario e il permesso prima del viaggio.
+- Il giorno 9 alle Azzorre permette di scegliere i quad al posto della passeggiata. Le tappe in `replaces` restano salvate e tornano nel piano quando togliete i quad. La quota per un mezzo condiviso va confermata con il fornitore.
+
 ## Decisioni
 
 - Mappa con MapLibre e OpenFreeMap: i server di OpenStreetMap rifiutano le pagine aperte da file locale e CARTO ora chiede una chiave.

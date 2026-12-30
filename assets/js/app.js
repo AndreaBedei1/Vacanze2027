@@ -8,7 +8,7 @@
   const day = (iso, opt) => new Intl.DateTimeFormat('it-IT', { timeZone: 'UTC', ...opt }).format(new Date(iso + 'T00:00Z'));
   const icon = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
   const out = (url, txt) => /^https?:\/\//i.test(url || '') ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(txt)}</a>` : '';
-  const gmaps = p => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.q || p.lat + ',' + p.lng)}`;
+  const gmaps = p => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.q || p.lat + ',' + p.lng)}${p.placeId ? '&query_place_id=' + encodeURIComponent(p.placeId) : ''}`;
   const img = (id, small = true) => PHOTOS[id] ? `<img src="assets/img/${id}${small ? '-s' : ''}.webp" alt="${esc(PHOTOS[id].alt)}" loading="lazy" decoding="async">` : '';
   const zoomable = (id, small) => PHOTOS[id] ? `<button class="zoom" data-photo="${id}" aria-label="Ingrandisci la foto: ${esc(PHOTOS[id].alt)}">${img(id, small)}</button>` : '';
 
@@ -16,26 +16,39 @@
   let n = 7, key = 'AZ', cur = 'all', states, printing = false;
   const layers = { acts: true, food: true, rain: false };
   const NUMS = ['flight', 'transport', 'food', 'italy', 'reserve', 'extra', 'car', 'carSeats'];
-  const initial = k => ({
+  const initial = (k, people = n) => ({
     ...Object.fromEntries(NUMS.map(f => [f, T[k][f] || 0])),
     hotel: T[k].hotels.map(h => ({ idx: 0, price: h.options[0].price })),
-    act: Object.fromEntries(T[k].days.flatMap(d => d.acts.map(a => [a.id, { p: a.price, n: a.on ? 7 : 0 }]))),
+    act: Object.fromEntries(T[k].days.flatMap(d => d.acts.map(a => [a.id, { p: a.price, n: a.on ? people : 0, ...(a.pairPrice ? { shared: false } : {}) }]))),
     custom: [],
   });
   // Riporta un piano salvato sui dati attuali, ignorando ciò che non esiste più.
   function restore(saved) {
-    const res = {};
+    const res = {}, people = Math.min(30, Math.max(1, Math.floor(num(saved.n)) || 7));
     for (const k of ['AZ', 'JP']) {
-      const s = initial(k), o = saved?.states?.[k];
+      const s = initial(k, people), o = saved?.states?.[k];
       if (!o?.act) throw Error('il file non contiene entrambi i viaggi');
       for (const f of NUMS) if (Number.isFinite(+o[f])) s[f] = num(o[f]);
       s.carSeats = Math.max(1, s.carSeats);
-      for (const id in s.act) if (o.act[id]) s.act[id] = { p: num(o.act[id].p), n: num(o.act[id].n) };
+      for (const id in s.act) if (o.act[id]) {
+        const a = s.act[id], savedAct = o.act[id];
+        a.p = num(savedAct.p);
+        a.n = Math.min(people, Math.floor(num(savedAct.n)));
+        if ('shared' in a) a.shared = savedAct.shared === true;
+      }
+      // Un piano precedente può avere già una gita per tutta la giornata.
+      for (const d of T[k].days) {
+        const picked = d.acts.filter(a => o.act[a.id]?.n);
+        for (const id of (d.outings || []).flatMap(g => g.ids)) {
+          const a = d.acts.find(x => x.id === id);
+          if (!o.act[id] && picked.some(x => x.wholeDay || (a.group && a.group === x.group) || x.incompatible?.includes(id))) s.act[id].n = 0;
+        }
+      }
       (o.hotel || []).forEach((h, i) => { if (h && T[k].hotels[i]?.options[h.idx]) s.hotel[i] = { idx: +h.idx, price: num(h.price) }; });
       s.custom = (o.custom || []).filter(c => c.name && T[k].days[c.day]).map((c, i) => ({ id: 'c-' + k + i + '-' + Date.now(), name: String(c.name), url: String(c.url || ''), day: +c.day, price: num(c.price), pax: num(c.pax) }));
       res[k] = s;
     }
-    n = Math.min(30, Math.max(1, Math.floor(num(saved.n)) || 7));
+    n = people;
     states = res;
   }
   const reset = () => { states = { AZ: initial('AZ'), JP: initial('JP') }; };
@@ -54,9 +67,19 @@
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ schema: 3, n, key, states: { AZ: changed('AZ'), JP: changed('JP') } })); } catch { /* navigazione privata */ } };
 
   /* ---------- Costi ---------- */
+  // Una variante di mezza giornata sospende le altre scelte senza cancellarle.
+  const variant = (d, state = S()) => d.acts.find(a => a.replaces && state.act[a.id].n);
+  const selected = (d, state = S()) => {
+    const paused = variant(d, state)?.replaces || [];
+    return d.acts.filter(a => state.act[a.id].n && !paused.includes(a.id));
+  };
+  const party = s => Math.min(n, s.n);
+  const totalAct = (a, s, count = party(s)) => a.pairPrice && s.shared
+    ? Math.floor(count / 2) * a.pairPrice + (count % 2) * s.p
+    : count * s.p;
   function cost(k) {
     const s = states[k], sum = a => a.reduce((t, x) => t + x, 0);
-    const acts = sum(Object.values(s.act).map(a => a.p * Math.min(n, a.n))) + sum(s.custom.map(c => c.price * Math.min(n, c.pax)));
+    const acts = sum(T[k].days.flatMap(d => selected(d, s).map(a => totalAct(a, s.act[a.id])))) + sum(s.custom.map(c => c.price * Math.min(n, c.pax)));
     const rows = [
       ['Volo dall’Italia', s.flight * n], ['Alloggi', sum(s.hotel.map(h => h.price))],
       [k === 'AZ' ? 'Voli interni e traghetto' : 'Treni, metro e bus', s.transport * n],
@@ -85,13 +108,13 @@
 
   /* ---------- Calendario ---------- */
   function renderStrip() {
-    const ds = D().days, max = Math.max(...ds.map(d => d.km)), groups = [];
+    const ds = D().days, max = Math.max(...ds.map(d => variant(d) ? 0 : d.km)), groups = [];
     ds.forEach((d, i) => { const g = groups[groups.length - 1]; g && g.base === d.base ? g.len++ : groups.push({ base: d.base, from: i, len: 1 }); });
     const c = i => `aria-current="${String(cur === i)}"`;
     $('strip').style.gridTemplateColumns = `auto repeat(${ds.length},minmax(3.9rem,1fr))`;
     $('strip').innerHTML = `<button class="all" data-day="all" ${c('all')}>Tutto il<br>viaggio</button>` +
       groups.map(g => `<span class="base ${g.base === 'In volo' ? 'fly' : ''}" style="grid-column:${g.from + 2}/span ${g.len}" title="${esc(g.base)}">${esc(g.base)}</span>`).join('') +
-      ds.map((d, i) => `<button data-day="${i}" ${c(i)} style="grid-column:${i + 2}" aria-label="${esc(day(d.date, { weekday: 'long', day: 'numeric', month: 'long' }) + ': ' + d.title)}"><span class="wd">${day(d.date, { weekday: 'short' })}</span><span class="dn">${day(d.date, { day: 'numeric' })}</span><span class="walk"><i style="width:${d.km / max * 100}%"></i></span><span class="km">${d.km ? esc(d.walk) : ''}</span></button>`).join('');
+      ds.map((d, i) => `<button data-day="${i}" ${c(i)} style="grid-column:${i + 2}" aria-label="${esc(day(d.date, { weekday: 'long', day: 'numeric', month: 'long' }) + ': ' + d.title)}"><span class="wd">${day(d.date, { weekday: 'short' })}</span><span class="dn">${day(d.date, { day: 'numeric' })}</span><span class="walk"><i style="width:${(variant(d) ? 0 : d.km) / max * 100}%"></i></span><span class="km">${variant(d) ? 'Quad' : d.km ? esc(d.walk) : ''}</span></button>`).join('');
     const a = $('strip').querySelector('[aria-current=true]'), w = $('strip').parentElement;
     w.scrollTo({ left: a.offsetLeft - w.clientWidth / 2 + a.clientWidth / 2 });
   }
@@ -101,11 +124,26 @@
   const MODE = { Facoltativa: 'Facoltativa.', Alternativa: 'In alternativa.', Condizionata: 'Dipende da meteo e orari.' };
   const actPrice = a => a.p ? eur(a.p) : 'Gratis';
 
-  function actTools(a, i) {
+  const exact = v => v.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+  function priceText(a) {
     const s = S().act[a.id];
-    return `<div class="links"><button data-focus="${a.id}">Vedi sulla mappa</button>${out(gmaps(a), 'Google Maps')}${out(a.url, a.official ? 'Sito ufficiale' : 'Informazioni')}</div>
-      <label class="pick"><input type="checkbox" data-act="${a.id}" ${s.n ? 'checked' : ''}> Nel nostro piano</label>
-      <details class="tune"><summary>Modifica prezzo e partecipanti</summary><div><label>€ a persona<input type="number" min="0" step="any" data-price="${a.id}" value="${s.p}"></label><label>Partecipanti<input type="number" min="0" max="${n}" step="1" data-pax="${a.id}" value="${Math.min(n, s.n)}"></label></div></details>`;
+    if (a.pairPrice) return exact(totalAct(a, s, party(s) || n) / (party(s) || n)) + ' a testa';
+    return a.included && !s.p ? 'Inclusa' : actPrice(s);
+  }
+  function quadQuote(a) {
+    const s = S().act[a.id], count = party(s) || n;
+    const pairs = s.shared ? Math.floor(count / 2) : 0, solos = count - 2 * pairs;
+    return `<div class="quote"><label>Quad per ${count} ${count === 1 ? 'persona' : 'persone'}
+      <select data-share="${a.id}"><option value="solo">Uno a testa</option><option value="pair" ${s.shared ? 'selected' : ''}>In coppia dove possibile</option></select></label>
+      <p><b>${exact(totalAct(a, s, count))} in tutto</b> · ${pairs + solos} mezzi, ${pairs + solos} conducenti e ${pairs} passeggeri.</p>
+      <p>Il prezzo singolo è di ${exact(s.p)}. La stima in coppia vale solo se ANC conferma ${exact(a.pairPrice)} per due sullo stesso mezzo. Il listino cita anche la tariffazione a persona. Verificate il totale prima di pagare.</p>
+      <p>${s.n ? 'Il giro a piedi è sospeso. Deselezionate i quad per ripristinarlo.' : 'Selezionando i quad, il giro a piedi del pomeriggio viene sospeso. La cena resta nel piano.'}</p></div>`;
+  }
+  function actTools(a) {
+    const s = S().act[a.id];
+    return `${a.pairPrice ? quadQuote(a) : ''}<div class="links"><button data-focus="${a.id}">Vedi sulla mappa</button>${out(gmaps(a), 'Google Maps')}${out(a.url, a.official ? 'Sito ufficiale' : 'Informazioni')}${(a.links || []).map(([title, url]) => out(url, title)).join('')}</div>
+      <label class="pick"><input type="checkbox" data-act="${a.id}" aria-label="Nel nostro piano, ${esc(a.name)}" ${s.n ? 'checked' : ''}> Nel nostro piano</label>
+      <details class="tune"><summary>Modifica prezzo e partecipanti</summary><div><label>${a.pairPrice ? '€ per quad singolo' : '€ a persona'}<input type="number" min="0" step="any" data-price="${a.id}" value="${s.p}"></label><label>Partecipanti<input type="number" min="0" max="${n}" step="1" data-pax="${a.id}" value="${Math.min(n, s.n)}"></label></div></details>`;
   }
   const actText = a => `${MODE[a.mode] ? `<span class="when-if">${MODE[a.mode]}</span> ` : ''}${esc(a.desc)}`;
   const actTile = a => `<article class="act ${S().act[a.id].n ? 'on' : ''}" id="a-${a.id}"><div class="ph">${zoomable(a.id)}</div><div class="act-top"><h5>${esc(a.name)}</h5><span class="price">${actPrice(S().act[a.id])}</span></div><p>${actText(a)}</p>${actTools(a)}</article>`;
@@ -118,20 +156,59 @@
   const foodHTML = f => `<li>${icon(FOOD_ICON[f.type] || 'eat')}<div><p><b>${esc(f.name)}</b>${f.place ? ', ' + esc(f.place) : ''}</p><p>${esc(f.meal.replace(/^./, c => c.toUpperCase()))}: ${esc(f.what)}${f.closed ? `. ${esc(f.closed.replace(/^./, c => c.toUpperCase()))}` : ''}</p><div class="links">${out(f.url, f.menu ? 'Menù' : /wanderlog|gnavi|tochinavi|tokubai|walkerplus|mapple|rurubu|aumo|nap-camp|matcha|fashionsnap|timeout|gltjp|cardapio/.test(f.url) ? 'Scheda del locale' : 'Sito')}${out(gmaps({ ...f, q: f.name + ' ' + f.place }), 'Google Maps')}</div></div><span class="p">${esc(f.price)}${f.sure || FOOD_ICON[f.type] === 'cart' ? '' : `<small>${f.price ? 'indicativo' : 'prezzo da verificare'}</small>`}</span></li>`;
   const rainHTML = r => `<li><p><b>${esc(r.title)}</b>${r.price ? `, ${esc(r.price)}` : ''}</p><p>${esc(r.desc)}${r.closed ? ` ${esc(r.closed.replace(/^./, c => c.toUpperCase()))}.` : ''}</p><div class="links">${out(r.url, 'Informazioni')}${out(gmaps(r), 'Google Maps')}</div></li>`;
 
+  function routeLink(d, g) {
+    if (!g.route) return '';
+    // Collegamenti brevi, con al massimo tre tappe intermedie anche su mobile.
+    const places = g.route.map(id => {
+      const a = d.acts.find(x => x.id === id);
+      return a ? (a.q || a.lat + ',' + a.lng) : id;
+    });
+    const query = new URLSearchParams({ api: '1', origin: places[0], destination: places.at(-1), travelmode: 'walking' });
+    if (places.length > 2) query.set('waypoints', places.slice(1, -1).join('|'));
+    return out('https://www.google.com/maps/dir/?' + query, g.routeLabel || 'Giro completo su Google Maps');
+  }
+  function sequence(d) {
+    const stops = selected(d);
+    if (!stops.length) return 'Nessuna tappa selezionata.';
+    return stops.map((a, i) => `<a href="#a-${a.id}"><b>${i + 1}</b>${esc(a.name)}</a>`).join('');
+  }
+  function outingHTML(d, g) {
+    const acts = g.ids.map(id => d.acts.find(a => a.id === id));
+    if (variant(d)?.replaces.some(id => g.ids.includes(id))) return '';
+    return `<section class="outing">
+      <header><p class="slot">${esc(g.time)} <span>· ${esc(g.dist)}</span></p>
+      <h5>${esc(g.title)}</h5><p>${esc(g.note)}</p>
+      ${g.route || g.info ? `<div class="directions">${icon('piedi')}${routeLink(d, g)}${out(g.info, g.infoText)}</div>` : ''}</header>
+      ${acts.map(a => `<article id="a-${a.id}" class="waypoint ${S().act[a.id].n ? 'on' : ''}">
+        <div class="act-top"><h6>${esc(a.name)}</h6><span class="price">${priceText(a)}</span></div>
+        <p>${actText(a)}</p>${actTools(a)}</article>`).join('')}
+    </section>`;
+  }
   function clash(d) {
-    const on = d.acts.filter(a => S().act[a.id].n), whole = on.find(a => a.wholeDay);
+    const on = selected(d), whole = on.find(a => a.wholeDay);
     if (whole && on.length > 1) return `${whole.name} occupa tutta la giornata: togliete le altre attività o rinunciate a questa.`;
+    for (const a of on) {
+      const other = on.find(x => a.incompatible?.includes(x.id));
+      if (other) return `Scegliete fra ${a.name} e ${other.name}. Le due attività si sovrappongono.`;
+    }
+    if (on.some(a => a.included) && !on.some(a => a.ticket)) return 'Le attrazioni richiedono il biglietto di Universal Studios Japan.';
     for (const g of new Set(on.map(a => a.group).filter(Boolean))) { const x = on.filter(a => a.group === g); if (x.length > 1) return `${x.map(a => a.name).join(' e ')} non stanno nella stessa giornata: sceglietene una.`; }
     return '';
   }
 
   function dayHTML(i) {
-    const d = D().days[i], main = d.acts.filter(a => a.on), more = d.acts.filter(a => !a.on), mine = S().custom.filter(c => c.day === i);
+    const d = D().days[i], outings = d.outings || [];
+    const stops = new Set(outings.flatMap(g => g.ids)), other = d.acts.filter(a => !stops.has(a.id));
+    const main = other.filter(a => a.on), more = other.filter(a => !a.on), mine = S().custom.filter(c => c.day === i);
     const fare = d.legs.reduce((t, l) => t + (l.per === 'persona' && l.eur || 0), 0), warn = clash(d);
     return `<article class="day-full"><div class="cover">${zoomable(d.cover, false)}</div>
-      <header class="day-head"><p class="when">${esc(day(d.date, { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase()))}${esc(nights(d))}</p><h3>${esc(d.title)}</h3><p class="plan">${esc(d.plan)}</p><p class="alert" data-warn="${i}" ${warn ? '' : 'hidden'}>${esc(warn)}</p></header>
+      <header class="day-head"><p class="when">${esc(day(d.date, { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase()))}${esc(nights(d))}</p><h3>${esc(d.title)}</h3><p class="plan">${esc(variant(d) && d.variantPlan || d.plan)}</p><p class="alert" data-warn="${i}" ${warn ? '' : 'hidden'}>${esc(warn)}</p></header>
+      ${outings.length ? `<div class="route-summary"><h4>Nel nostro piano ${d.walk ? `<small>${variant(d) ? 'Variante in quad' : esc(d.walk) + ' a piedi · stima del giorno'}</small>` : ''}</h4>
+        <div class="sequence" data-sequence>${sequence(d)}</div></div>
+        <div class="block outings"><h4>Giri e soste <small>tempi e distanze indicativi</small></h4>
+        ${outings.map(g => outingHTML(d, g)).join('')}</div>` : ''}
       ${d.legs.length ? `<div class="block"><h4>Spostamenti <small>orari indicativi${fare ? `, circa ${eur(fare)} a persona` : ''}</small></h4><ul class="legs">${d.legs.map(legHTML).join('')}</ul></div>` : ''}
-      ${main.length ? `<div class="block"><h4>Cosa si fa</h4><div class="acts">${main.map(actTile).join('')}</div></div>` : ''}
+      ${main.length ? `<div class="block"><h4>${outings.length ? 'Le altre tappe del giorno' : 'Cosa si fa'}</h4><div class="acts">${main.map(actTile).join('')}</div></div>` : ''}
       ${more.length || mine.length ? `<div class="block"><h4>Da aggiungere o scambiare</h4><div class="rows">${more.map(actRow).join('')}${mine.map(customRow).join('')}</div></div>` : ''}
       <details class="fold add"><summary>Aggiungi una vostra attività</summary><form class="fields" data-add="${i}"><label>Nome<input type="text" name="name" required maxlength="80"></label><label>€ a persona<input type="number" name="price" min="0" step="any" value="0"></label><label>Link (facoltativo)<input type="url" name="url" placeholder="https://"></label><label><button class="btn">Aggiungi</button></label></form></details>
       ${d.treks.length ? `<div class="block"><h4>A piedi <small>dislivelli indicativi</small></h4><div class="treks">${d.treks.map(trekHTML).join('')}</div></div>` : ''}
@@ -140,7 +217,7 @@
     </article>`;
   }
   const pager = i => { const b = (j, t) => D().days[j] ? `<button data-day="${j}" data-top><small>${t}</small>${esc(D().days[j].title)}</button>` : ''; return `<div class="pager">${b(i - 1, 'Giorno prima')}${b(i + 1, 'Giorno dopo')}</div>`; };
-  const overview = () => `<div class="days-list">${D().days.map((d, i) => `<button class="day-card" data-day="${i}" data-top><span class="ph" style="display:block">${img(d.cover)}</span><span class="when">${esc(day(d.date, { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase()))}</span><span class="ttl">${esc(d.title)}</span></button>`).join('')}</div>`;
+  const overview = () => `<div class="days-list">${D().days.map((d, i) => `<button class="day-card" data-day="${i}" data-top><span class="ph" style="display:block">${img(d.cover)}</span><span class="when">${esc(day(d.date, { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase()))}</span><span class="ttl">${esc(d.title)}</span>${d.acts.length ? `<span class="day-meta">${[variant(d) ? 'In quad' : d.walk, d.acts.length === 1 ? '1 proposta' : d.acts.length + ' proposte'].filter(Boolean).join(' · ')}</span>` : ''}</button>`).join('')}</div>`;
 
   function renderDay() { $('day').innerHTML = printing ? D().days.map((_, i) => dayHTML(i)).join('') : cur === 'all' ? overview() : dayHTML(cur) + pager(cur); }
 
@@ -150,20 +227,27 @@
     const pts = []; let route;
     if (cur === 'all') {
       route = D().stays.map(s => [s.lng, s.lat]);
-      if (layers.acts) D().days.forEach((d, i) => d.acts.filter(a => S().act[a.id].n).forEach(a => pts.push({ id: a.id, lng: a.lng, lat: a.lat, cls: 'dot', html: '', title: a.name, popup: popup(a.id, a.name, `<p>${esc(day(d.date, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>`, `<a href="#${SLUG[key]}-${i + 1}">Apri la giornata</a>`) })));
+      if (layers.acts) D().days.forEach((d, i) => selected(d).forEach(a => pts.push({ id: a.id, lng: a.lng, lat: a.lat, cls: 'dot', html: '', title: a.name, popup: popup(a.id, a.name, `<p>${esc(day(d.date, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>`, `<a href="#${SLUG[key]}-${i + 1}">Apri la giornata</a>`) })));
       const seen = {};
       D().stays.forEach(s => { (seen[s.name] ||= { ...s, nights: 0 }).nights += s.nights; });
       Object.values(seen).forEach(s => pts.push({ id: 's-' + s.name, lng: s.lng, lat: s.lat, cls: 'town', anchor: s.anchor, html: `${esc(s.name)}, ${s.nights} ${s.nights === 1 ? 'notte' : 'notti'}`, title: s.name, popup: popup(null, s.name, `<p>${s.nights} ${s.nights === 1 ? 'notte' : 'notti'} in totale</p>`, `<a href="#${SLUG[key]}-${s.day + 1}">Vai al primo giorno qui</a>`) }));
       $('mapNote').textContent = 'La linea unisce le tappe in ordine, non segue strade o binari. I fiori piccoli sono le attività scelte.';
     } else {
       const d = D().days[cur]; let k = 0;
-      route = [...(d.stops || []).filter(s => s.first), ...d.acts.filter(a => S().act[a.id].n), ...(d.stops || []).filter(s => !s.first)].map(a => [a.lng, a.lat]);
+      const active = selected(d), stops = d.stops || [];
+      const ordered = stops.filter(s => s.first);
+      for (const a of d.acts) {
+        ordered.push(...stops.filter(s => s.before === a.id));
+        if (active.includes(a)) ordered.push(a);
+      }
+      ordered.push(...stops.filter(s => !s.first && !s.before));
+      route = ordered.map(a => [a.lng, a.lat]);
       (d.stops || []).forEach(s => pts.push({ id: 's-' + s.name, lng: s.lng, lat: s.lat, cls: 'town', html: esc(s.name), title: s.name }));
-      if (layers.acts) d.acts.forEach(a => { const on = S().act[a.id].n > 0; pts.push({ id: a.id, lng: a.lng, lat: a.lat, far: !on, cls: on ? '' : 'off', html: on ? String(++k) : icon('plus'), title: a.name, popup: popup(a.id, a.name, `<p>${esc(a.desc)}</p>`, `${out(gmaps(a), 'Google Maps')} &nbsp; <a href="#a-${a.id}">Scheda</a>`) }); });
+      if (layers.acts) d.acts.forEach(a => { if (variant(d)?.replaces.includes(a.id)) return; const on = active.includes(a); pts.push({ id: a.id, lng: a.lng, lat: a.lat, far: !on, cls: on ? '' : 'off', html: on ? String(++k) : icon('plus'), title: a.name, popup: popup(a.id, a.name, `<p>${esc(a.desc)}</p>`, `${out(gmaps(a), 'Google Maps')} &nbsp; <a href="#a-${a.id}">Scheda</a>`) }); });
       if (layers.food) d.food.filter(f => f.lat).forEach(f => pts.push({ id: f.name, lng: f.lng, lat: f.lat, far: true, cls: 'food', html: icon(FOOD_ICON[f.type] || 'eat'), title: f.name, popup: popup(null, f.name, `<p>${esc(f.what)}</p><p>${esc(f.price)}</p>`, out(gmaps({ q: f.name + ' ' + f.place }), 'Google Maps')) }));
       if (layers.rain) d.rain.filter(r => r.lat).forEach(r => pts.push({ id: r.title, lng: r.lng, lat: r.lat, far: true, cls: 'rain', html: icon('rain'), title: r.title, popup: popup(null, r.title, `<p>${esc(r.desc)}</p>`, out(gmaps(r), 'Google Maps')) }));
       if (pts.length && pts.every(p => p.far)) pts.forEach(p => { p.far = false; });
-      $('mapNote').textContent = pts.length ? 'I numeri seguono l’ordine della giornata. Toccate un punto per aprire la scheda.' : 'Oggi si è in viaggio: nessuna tappa da segnare.';
+      $('mapNote').textContent = pts.length ? 'I numeri seguono il piano. I punti con il + sono facoltativi. Le linee uniscono le tappe in ordine, i percorsi a piedi si aprono nelle schede.' : 'Oggi si è in viaggio: nessuna tappa da segnare.';
     }
     if (!pts.length) D().stays.slice(0, 1).forEach(s => pts.push({ id: 's', lng: s.lng, lat: s.lat, cls: 'town', html: esc(s.name), title: s.name }));
     TripMap.show({ trip: key, points: pts, route, refit });
@@ -207,19 +291,50 @@
   function fromHash() {
     const m = /^#(azzorre|giappone)(?:-(\d+))?$/.exec(location.hash); if (!m) return false;
     const k = m[1] === 'azzorre' ? 'AZ' : 'JP', d = m[2] && T[k].days[m[2] - 1] ? m[2] - 1 : 'all';
-    if (k === key && document.documentElement.dataset.ready) setDay(d, true); else setTrip(k, d);
+    if (k === key && document.documentElement.dataset.ready) setDay(d, true);
+    else {
+      setTrip(k, d);
+      if (d !== 'all') $('strip').parentElement.scrollIntoView({ behavior: 'instant' });
+    }
     return true;
   }
 
   /* ---------- Eventi ---------- */
   const refreshAct = id => {
     const el = $('a-' + id), s = S().act[id]; if (!el) return;
-    el.classList.toggle('on', s.n > 0); el.querySelector('.price').textContent = actPrice(s);
+    const d = D().days[cur], a = d.acts.find(x => x.id === id);
+    if (a.pairPrice) {
+      // Mantiene il focus e la posizione quando si passa dal giro a piedi ai quad.
+      const current = document.activeElement, attr = ['act', 'share', 'price', 'pax'].find(k => current.dataset[k] === id);
+      const y = current.getBoundingClientRect().top, open = el.querySelector('.tune').open;
+      renderStrip(); renderDay();
+      const card = $('a-' + id);
+      card.querySelector('.tune').open = open;
+      if (attr) {
+        const field = card.querySelector('[data-' + attr + ']');
+        field.focus({ preventScroll: true });
+        window.scrollBy({ top: field.getBoundingClientRect().top - y, behavior: 'instant' });
+      }
+      renderCosts(); renderMap(); return;
+    }
+    el.classList.toggle('on', s.n > 0); el.querySelector('.price').textContent = priceText(a);
+    const seq = document.querySelector('[data-sequence]'); if (seq) seq.innerHTML = sequence(d);
     el.querySelector('[data-act]').checked = s.n > 0; el.querySelector('[data-pax]').value = s.n;
     const w = document.querySelector('[data-warn]'); if (w) { const t = clash(D().days[cur]); w.textContent = t; w.hidden = !t; }
-    renderCosts(); renderMap(false);
+    renderCosts(); renderMap(true);
   };
   document.addEventListener('click', e => {
+    const stop = e.target.closest('a[href^="#a-"]');
+    if (stop) {
+      const card = $(stop.hash.slice(1));
+      if (card) {
+        e.preventDefault();
+        card.tabIndex = -1;
+        card.focus({ preventScroll: true });
+        card.scrollIntoView();
+      }
+      return;
+    }
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
     if (d.go) { if (d.go !== key) { setTrip(d.go); try { history.replaceState(null, '', '#' + SLUG[key]); } catch { /* come sopra */ } } else if (b.classList.contains('door')) $('giorni').scrollIntoView(); }
@@ -240,6 +355,7 @@
     const t = e.target, d = t.dataset;
     if (d.layer) { layers[d.layer] = t.checked; renderMap(false); }
     else if (d.act) { S().act[d.act].n = t.checked ? n : 0; refreshAct(d.act); }
+    else if (d.share) { S().act[d.share].shared = t.value === 'pair'; refreshAct(d.share); }
     else if (d.price) { S().act[d.price].p = num(t.value); refreshAct(d.price); }
     else if (d.pax) { S().act[d.pax].n = Math.min(n, Math.floor(num(t.value))); refreshAct(d.pax); }
     else if (d.field) { S()[d.field] = d.field === 'carSeats' ? Math.max(1, Math.floor(num(t.value))) : num(t.value); t.value = S()[d.field]; renderCosts(); if (d.field === 'flight') renderFlights(); }

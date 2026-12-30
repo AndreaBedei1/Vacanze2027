@@ -197,6 +197,52 @@ section{max-width:104rem;margin-inline:auto}
 .more{margin-top:1.8rem}
 .more>h5{margin:0 0 .6rem;font-size:1.05rem;font-weight:750}
 
+/* Le soste seguono i numeri della mappa. Le distanze sono quelle del giro proposto. */
+.day-meta{display:block;color:var(--leaf);font-size:.92rem;font-weight:600;margin-top:.4rem}
+.route-summary{margin-top:1.35rem}
+.route-summary h4{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .8rem;font-size:1.05rem}
+.route-summary small{color:var(--leaf);font-weight:600;font-size:.9rem}
+.sequence{display:flex;flex-wrap:wrap;gap:.55rem 1rem;margin-top:.65rem;font-size:.9rem}
+.sequence a{display:inline-flex;align-items:baseline;gap:.4rem;text-decoration:none;line-height:1.4}
+.sequence a:hover{text-decoration:underline}
+.sequence b{display:inline-block;flex:none;width:1.45rem;line-height:1.45rem;background:var(--c);color:white;text-align:center;border-radius:50%;font-size:.83rem}
+.outings{margin-top:1.7rem}
+.outing{margin-top:1.25rem}
+.outing>header{padding:1rem 1.15rem;background:var(--c-pale);break-after:avoid}
+.outing h5{margin:.25rem 0 .45rem;font-size:1.18rem;line-height:1.25;color:var(--c-deep);font-weight:760}
+.outing p{font-size:.95rem}
+.outing .slot{font-size:.89rem;font-weight:680;color:var(--c-deep)}
+.outing .slot span{font-weight:520}
+.directions{display:flex;gap:.4rem;align-items:baseline;margin-top:.55rem;color:var(--c-deep);font-size:.93rem;font-weight:650}
+.directions .i{align-self:flex-start;margin-top:.13rem}
+.directions a{color:inherit}
+.waypoint{position:relative;padding:.9rem 0 .85rem 1.5rem;margin-left:.6rem;break-inside:avoid}
+.waypoint::before{content:"";position:absolute;top:0;bottom:0;left:0;border-left:2px solid var(--line)}
+.waypoint:last-child::before{bottom:auto;height:1.6rem}
+.waypoint::after{content:"";position:absolute;top:1.18rem;left:1px;transform:translateX(-50%);border:2px solid var(--soft);background:var(--ground);border-radius:50%;width:.65rem;height:.65rem}
+.waypoint.on::after{background:var(--c);border-color:var(--c)}
+.waypoint .act-top{margin:0 0 .28rem;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between}
+.waypoint h6{margin:0;font-size:1.06rem;font-weight:740;line-height:1.3}
+.waypoint .price{font-weight:720;font-size:.96rem}
+.waypoint .links{gap:.15rem .9rem}
+.waypoint .pick{margin:.25rem 0 0}
+.waypoint .tune{margin-top:0}
+.tune label{min-width:0}
+.tune input{max-width:100%;min-width:0}
+.quote{margin:.8rem 0;padding:.85rem 1rem;background:var(--sheet);border-left:3px solid var(--c)}
+.quote label{display:flex;gap:.4rem .8rem;align-items:center;flex-wrap:wrap;font-size:.96rem;font-weight:650}
+.quote select{max-width:100%;font-size:.93rem;padding:.35rem}
+.quote p{font-size:.91rem;margin-top:.45rem}
+.quote p:last-child{color:var(--soft)}
+@media print{
+  .outing h5,.waypoint h6{break-after:avoid}
+  .quote label{display:none}
+  .waypoint:not(.on) .price::before{content:"Fuori piano · "}
+  .sequence b{color:var(--c)}
+  .waypoint{padding:.5rem 0 .5rem 1.5rem}
+  .waypoint::after{top:.85rem}
+}
+
 /* Mangiare e pioggia */
 .eat li{display:grid;grid-template-columns:1.6rem minmax(0,1fr) auto;gap:.1rem .8rem;padding:.8rem 0;border-top:1px solid var(--line)}
 .eat li:first-child{border-top:0;padding-top:0}
