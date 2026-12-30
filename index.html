@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="it" data-trip="AZ">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vacanze 2027: Azzorre o Giappone?</title>
+<meta name="description" content="Due viaggi a confronto, giorno per giorno: spostamenti, trekking, dove mangiare, costi e mappa.">
+<meta property="og:title" content="Vacanze 2027: Azzorre o Giappone?">
+<meta property="og:description" content="Due viaggi a confronto, giorno per giorno: spostamenti, trekking, dove mangiare, costi e mappa.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://andreabedei1.github.io/Vacanze2027/">
+<meta property="og:image" content="https://andreabedei1.github.io/Vacanze2027/assets/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#182c77">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/vendor/maplibre-gl.css">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<a class="skip" href="#giorni">Vai al programma</a>
+
+<header class="top">
+  <h1>Vacanze 2027</h1>
+  <p>Due viaggi, una scelta da fare insieme.</p>
+</header>
+
+<div class="doors" role="group" aria-label="Scegli il viaggio">
+  <button class="door" data-go="AZ">
+    <img src="assets/img/az-hero.webp" alt="" fetchpriority="high">
+    <span class="door-text">
+      <span class="door-name">Azzorre</span>
+      <span class="door-facts" id="factsAZ"></span>
+      <span class="door-cta" id="ctaAZ"></span>
+    </span>
+  </button>
+  <button class="door" data-go="JP">
+    <img src="assets/img/jp-hero.webp" alt="" fetchpriority="high">
+    <span class="door-text">
+      <span class="door-name">Giappone</span>
+      <span class="door-facts" id="factsJP"></span>
+      <span class="door-cta" id="ctaJP"></span>
+    </span>
+  </button>
+</div>
+
+<nav class="bar" aria-label="Sezioni">
+  <div class="switch" role="group" aria-label="Viaggio mostrato">
+    <button data-go="AZ">Azzorre</button><button data-go="JP">Giappone</button>
+  </div>
+  <div class="bar-links">
+    <a href="#giorni">Giorni</a><a href="#costi">Costi</a><a href="#alloggi">Alloggi</a><a href="#voli">Voli</a>
+  </div>
+  <p class="bar-total"><strong id="barTotal"></strong> a persona</p>
+</nav>
+
+<main>
+  <section id="giorni">
+    <div class="intro">
+      <h2 id="tripTitle"></h2>
+      <p id="tripNote"></p>
+    </div>
+    <div class="strip-wrap"><div class="strip" id="strip"></div></div>
+    <div class="split">
+      <div id="day" tabindex="-1"></div>
+      <aside class="map-side" id="mappa" aria-label="Mappa">
+        <div class="map-box"><div id="map"></div></div>
+        <div class="map-tools">
+          <div class="chips" id="layers">
+            <label><input type="checkbox" data-layer="acts" checked><span>Cosa si fa</span></label>
+            <label><input type="checkbox" data-layer="food" checked><span>Mangiare</span></label>
+            <label><input type="checkbox" data-layer="rain"><span>Se piove</span></label>
+          </div>
+          <p id="mapNote"></p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section id="costi" class="wide">
+    <h2>Quanto costa</h2>
+    <p class="lead">Stime a persona per <label class="inline-n">un gruppo di <input id="people" type="number" min="1" max="30" step="1" inputmode="numeric"></label>. Cambiano se scegliete altre attività, alloggi o voli.</p>
+    <div id="costs"></div>
+    <details class="fold" id="editCosts"><summary>Modifica le stime</summary><div class="fields" id="fields"></div><div id="fieldNotes"></div></details>
+    <div class="plan-tools">
+      <button class="btn" id="print">Stampa o salva in PDF</button>
+      <button class="btn" id="export">Scarica il piano</button>
+      <button class="btn" id="import">Carica un piano</button>
+      <button class="btn" id="reset">Ripristina i valori iniziali</button>
+      <input id="importFile" type="file" accept=".json" hidden>
+    </div>
+    <p class="hint">Le modifiche restano solo sul vostro dispositivo. Per farle vedere agli altri, scaricate il piano e inviate il file.</p>
+  </section>
+
+  <section id="alloggi" class="wide">
+    <h2>Dove si dorme</h2>
+    <p class="lead">Prezzi Booking per 7 adulti, visti il 29 dicembre 2026. Prima di prenotare controllate letti e cancellazione.</p>
+    <div id="hotels"></div>
+  </section>
+
+  <section id="voli" class="wide">
+    <h2>Voli</h2>
+    <p class="lead">Prezzi Skyscanner a persona, andata e ritorno, visti il 29 dicembre 2026 per un solo passeggero. Per sette posti insieme possono cambiare.</p>
+    <div class="filters">
+      <label>Mese <select id="fMonth"><option value="all">Tutti</option><option value="5">Maggio</option><option value="6">Giugno</option><option value="7">Luglio</option><option value="8">Agosto</option><option value="9">Settembre</option></select></label>
+      <label>Partenza <select id="fFrom"><option value="all">Bologna e Milano</option><option value="BLQ">Bologna</option><option value="MIL">Milano</option></select></label>
+      <label class="check"><input type="checkbox" id="fFit" checked> Solo con la durata del programma</label>
+    </div>
+    <div id="flights"></div>
+  </section>
+
+  <section class="wide last">
+    <details class="fold"><summary>Cosa abbiamo lasciato fuori</summary><div id="excluded"></div></details>
+    <details class="fold"><summary>Fonti</summary><ul class="cols" id="sources"></ul></details>
+    <details class="fold"><summary>Autori delle foto</summary><ul class="cols" id="credits"></ul></details>
+  </section>
+</main>
+
+<footer>
+  <p>Orari e prezzi sono indicativi, raccolti a dicembre 2026: ricontrollateli prima di prenotare.</p>
+  <p>I colori sono quelli delle ortensie, che fioriscono sia alle Azzorre sia nel giugno giapponese.</p>
+</footer>
+
+<dialog id="photo" aria-label="Foto"><form method="dialog"><button class="close" aria-label="Chiudi">✕</button></form><figure id="photoBox"></figure></dialog>
+
+<noscript><p class="noscript">Per vedere il programma e la mappa serve JavaScript attivo.</p></noscript>
+<!-- Icone Lucide, licenza ISC -->
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+<symbol id="i-volo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2" /></symbol>
+<symbol id="i-treno" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.1V7a4 4 0 0 0 8 0V3.1" /> <path d="m9 15-1-1" /> <path d="m15 15 1-1" /> <path d="M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z" /> <path d="m8 19-2 3" /> <path d="m16 19 2 3" /></symbol>
+<symbol id="i-shinkansen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.1V7a4 4 0 0 0 8 0V3.1" /> <path d="m9 15-1-1" /> <path d="m15 15 1-1" /> <path d="M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z" /> <path d="m8 19-2 3" /> <path d="m16 19 2 3" /></symbol>
+<symbol id="i-metro" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="16" x="4" y="3" rx="2" /> <path d="M4 11h16" /> <path d="M12 3v8" /> <path d="m8 19-2 3" /> <path d="m18 22-2-3" /> <path d="M8 15h.01" /> <path d="M16 15h.01" /></symbol>
+<symbol id="i-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" /> <circle cx="7" cy="17" r="2" /> <path d="M9 17h6" /> <circle cx="17" cy="17" r="2" /></symbol>
+<symbol id="i-traghetto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2" /> <path d="M12 9.189V13" /> <path d="M19 12V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6" /> <path d="M19.38 19A11.6 11.6 0 0 0 21 13l-8.188-3.639a2 2 0 0 0-1.624 0L3 13.001a11.6 11.6 0 0 0 2.81 7.76" /> <path d="M2 20c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1s1.2 1 2.5 1c2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1" /></symbol>
+<symbol id="i-piedi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0" /> <path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0" /> <path d="M16 17h4" /> <path d="M4 13h4" /></symbol>
+<symbol id="i-bus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6v6" /> <path d="M15 6v6" /> <path d="M2 12h19.6" /> <path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2s-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3" /> <circle cx="7" cy="18" r="2" /> <path d="M9 18h5" /> <circle cx="16" cy="18" r="2" /></symbol>
+<symbol id="i-funicolare" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h.01" /> <path d="M14 2h.01" /> <path d="m2 9 20-5" /> <path d="M12 12V6.5" /> <rect width="16" height="10" x="4" y="12" rx="3" /> <path d="M9 12v5" /> <path d="M15 12v5" /> <path d="M4 17h16" /></symbol>
+<symbol id="i-taxi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4" /> <path d="m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8" /> <path d="M7 14h.01" /> <path d="M17 14h.01" /> <rect width="18" height="8" x="3" y="10" rx="2" /> <path d="M5 18v2" /> <path d="M19 18v2" /></symbol>
+<symbol id="i-eat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /> <path d="M7 2v20" /> <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7" /></symbol>
+<symbol id="i-cart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18" /> <path d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25" /> <circle cx="18" cy="20" r="2" /> <circle cx="8" cy="20" r="2" /></symbol>
+<symbol id="i-coffee" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v2" /> <path d="M14 2v2" /> <path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1" /> <path d="M6 2v2" /></symbol>
+<symbol id="i-market" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5" /> <path d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244" /> <path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05" /></symbol>
+<symbol id="i-rain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13v7a2 2 0 0 0 4 0" /> <path d="M12 2v2" /> <path d="M20.992 13a1 1 0 0 0 .97-1.274 10.284 10.284 0 0 0-19.923 0A1 1 0 0 0 3 13z" /></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" /> <circle cx="12" cy="10" r="3" /></symbol>
+<symbol id="i-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6" /> <path d="M10 14 21 3" /> <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol>
+</svg>
+<script src="assets/vendor/maplibre-gl.js"></script>
+<script src="assets/js/coast.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/map.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
